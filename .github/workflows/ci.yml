@@ -1,0 +1,38 @@
+name: Milestone 4 CI (OpenAPI & MCP)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install validation tools
+        run: pip install pyyaml openapi-spec-validator
+
+      - name: Validate OpenAPI specification
+        run: openapi-spec-validator openapi.yaml
+
+      - name: Check Python syntax
+        run: python -m py_compile mcp_server.py
+
+      - name: Smoke-test MCP server (initialize + tools/list)
+        run: |
+          printf '%s\n%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci","version":"1.0"}}}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
+            | python3 -u mcp_server.py | tee mcp_out.txt
+          grep -q '"capstone-kv-store"' mcp_out.txt
+          grep -q '"kv_list_tables"' mcp_out.txt
+          grep -q '"kv_delete"' mcp_out.txt
