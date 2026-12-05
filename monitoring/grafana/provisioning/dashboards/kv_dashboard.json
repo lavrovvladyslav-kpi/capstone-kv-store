@@ -1,0 +1,75 @@
+{
+  "title": "Capstone KV Store — Cluster Monitoring (Milestone 4)",
+  "uid": "capstone-kv-m4",
+  "timezone": "browser",
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Стан кластера (UP=1 / DOWN=0)",
+      "type": "stat",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus_ds" },
+      "targets": [{ "expr": "up{job=~\"kv_coordinator|kv_shards\"}", "legendFormat": "{{instance}}" }],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Розподіл даних по шардах (Кількість ключів)",
+      "type": "bargauge",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus_ds" },
+      "targets": [{ "expr": "kv_cluster_shard_keys", "legendFormat": "{{shard_id}}" }]
+    },
+    {
+      "id": 3,
+      "title": "Затримка координатора: p50 / p95 / p99 (сек)",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 6, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus_ds" },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum(rate(kv_http_request_duration_seconds_bucket{role=\"coordinator\"}[1m])) by (le))", "legendFormat": "p50" },
+        { "expr": "histogram_quantile(0.95, sum(rate(kv_http_request_duration_seconds_bucket{role=\"coordinator\"}[1m])) by (le))", "legendFormat": "p95" },
+        { "expr": "histogram_quantile(0.99, sum(rate(kv_http_request_duration_seconds_bucket{role=\"coordinator\"}[1m])) by (le))", "legendFormat": "p99" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Пропускна здатність (Throughput, req/sec)",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 6, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus_ds" },
+      "targets": [
+        { "expr": "sum(rate(kv_http_requests_total{role=\"coordinator\"}[1m])) by (operation)", "legendFormat": "coord:{{operation}}" },
+        { "expr": "sum(rate(kv_http_requests_total{role=\"shard\"}[1m])) by (shard_id)", "legendFormat": "{{shard_id}}" }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Лаг реплікації фолловерів (секунди)",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 14, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus_ds" },
+      "targets": [
+        { "expr": "kv_cluster_replication_lag_seconds", "legendFormat": "{{replica_id}} ({{shard_id}})" }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Частка помилок (Error Rate, %)",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 14, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus_ds" },
+      "targets": [
+        { "expr": "100 * (sum(rate(kv_http_errors_total[1m])) or vector(0)) / clamp_min(sum(rate(kv_http_requests_total[1m])), 0.001)", "legendFormat": "Error Rate %" }
+      ]
+    }
+  ]
+}

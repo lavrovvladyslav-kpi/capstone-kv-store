@@ -1,0 +1,29 @@
+groups:
+  - name: kv_store_critical_alerts
+    rules:
+      - alert: KVNodeDown
+        expr: up{job=~"kv_coordinator|kv_shards"} == 0
+        for: 10s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Вузол {{ $labels.instance }} недоступний"
+          description: "Prometheus не отримує відповідь від вузла {{ $labels.instance }} (job={{ $labels.job }}) понад 10 секунд."
+
+      - alert: HighP99Latency
+        expr: histogram_quantile(0.99, sum(rate(kv_http_request_duration_seconds_bucket{role="coordinator"}[1m])) by (le)) > 0.02
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Затримка p99 координатора перевищує 20 мс"
+          description: "Поточний 99-й перцентиль затримки на координаторі становить {{ $value | humanizeDuration }}."
+
+      - alert: HighReplicationLag
+        expr: kv_cluster_replication_lag_seconds > 5
+        for: 5s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Лаг реплікації на {{ $labels.replica_id }} перевищує 5 секунд"
+          description: "Репліка {{ $labels.replica_id }} ({{ $labels.shard_id }}) відстає від лідера на {{ $value }} сек."
